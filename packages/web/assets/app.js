@@ -621,7 +621,7 @@ function glbOverlayCenter(frame, metrics) {
   const cat = frame.category;
   const yOff =
     cat === "accessory" && frame.style === "hat"
-      ? -metrics.pdPx * 0.9
+      ? -metrics.pdPx * 1.05
       : cat === "accessory" && frame.style === "necklace"
         ? metrics.pdPx * 1.35
         : metrics.pdPx * 0.02;

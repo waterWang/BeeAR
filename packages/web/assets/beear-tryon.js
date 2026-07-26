@@ -18,7 +18,7 @@ const REFERENCE_CARD_WIDTH_MM = 85.6;
 /**
  * Calibrate PD (mm) from a known reference object width.
  * @param {number} referencePx - measured width of the reference object in pixels
- * @param {number} referenceMm - known width of the reference object in mm (default: credit card width)
+ * @param {number} referenceMm - known width of the reference object in mm
  * @param {number} facePx - measured inter-pupil distance in pixels
  * @returns {{ pdMm: number, pxPerMm: number, ok: boolean }}
  */
@@ -29,19 +29,6 @@ function calibrateFromReference(referencePx, referenceMm = REFERENCE_CARD_WIDTH_
   const pxPerMm = referencePx / referenceMm;
   const pdMm = clampPd(facePx / pxPerMm);
   return { pdMm, pxPerMm: round2(pxPerMm), ok: true };
-}
-
-/**
- * Estimate PD from face landmarks and a reference pixel-to-mm ratio.
- * @param {number} facePx - inter-pupil distance in pixels
- * @param {number} pxPerMm - pixels per mm from calibration
- * @returns {{ pdMm: number, ok: boolean }}
- */
-function estimatePd(facePx, pxPerMm) {
-  if (facePx <= 0 || pxPerMm <= 0) {
-    return { pdMm: DEFAULT_PD_MM, ok: false };
-  }
-  return { pdMm: clampPd(facePx / pxPerMm), ok: true };
 }
 
 /**
@@ -171,6 +158,23 @@ function round3(n) {
 /* --- paint.js --- */
 /** Canvas frame shape painters — shared by web + WebView. */
 
+/**
+ * Lighten a hex color by a factor (0-1).
+ * @param {string} hex - hex color string like "#111" or "#111111"
+ * @param {number} factor - 0 = same, 1 = white
+ * @returns {string} lightened hex color
+ */
+function lightenColor(hex, factor) {
+  const c = hex.replace("#", "");
+  const r = parseInt(c.length === 3 ? c[0] + c[0] : c.substring(0, 2), 16);
+  const g = parseInt(c.length === 3 ? c[1] + c[1] : c.substring(2, 4), 16);
+  const b = parseInt(c.length === 3 ? c[2] + c[2] : c.substring(4, 6), 16);
+  const lr = Math.min(255, Math.round(r + (255 - r) * factor));
+  const lg = Math.min(255, Math.round(g + (255 - g) * factor));
+  const lb = Math.min(255, Math.round(b + (255 - b) * factor));
+  return `#${lr.toString(16).padStart(2, "0")}${lg.toString(16).padStart(2, "0")}${lb.toString(16).padStart(2, "0")}`;
+}
+
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -290,22 +294,44 @@ function paintFrameShape(ctx, frame, ow, oh) {
     ctx.lineTo(gap / 2, 0);
     ctx.stroke();
   } else if (style === "earring") {
+    // Hoop earring with stud
     ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(0, oh * 0.25, oh * 0.35, 0, Math.PI * 2);
+    ctx.arc(0, oh * 0.1, oh * 0.35, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(0, -oh * 0.2, 4, 0, Math.PI * 2);
+    ctx.arc(0, -oh * 0.25, 3, 0, Math.PI * 2);
     ctx.fill();
-  } else if (style === "hat") {
+    // Drop charm
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, oh * 0.1);
+    ctx.lineTo(0, oh * 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, oh * 0.55, oh * 0.15, 0, Math.PI * 2);
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.ellipse(0, oh * 0.15, ow / 2, oh * 0.2, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  } else if (style === "hat") {
+    // Baseball cap / beanie
+    ctx.fillStyle = color;
+    // Brim (ellipse at bottom)
     ctx.beginPath();
-    ctx.ellipse(0, -oh * 0.05, ow * 0.35, oh * 0.35, 0, Math.PI, 0);
+    ctx.ellipse(0, oh * 0.2, ow * 0.55, oh * 0.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Dome (crown of the hat)
+    ctx.beginPath();
+    ctx.ellipse(0, -oh * 0.15, ow * 0.4, oh * 0.45, 0, Math.PI, 0);
+    ctx.fill();
+    // Top button
+    ctx.fillStyle = lightenColor(color, 0.3);
+    ctx.beginPath();
+    ctx.arc(0, -oh * 0.55, 3, 0, Math.PI * 2);
     ctx.fill();
   } else if (style === "necklace") {
     ctx.strokeStyle = color;
@@ -363,17 +389,26 @@ function drawFrameAt(ctx, frame, midX, midY, angle, pdPx, pdMm, xOffset = 0) {
   ctx.save();
   const yOff =
     cat === "accessory" && frame.style === "hat"
-      ? -pdPx * 0.9
+      ? -pdPx * 1.05
       : cat === "accessory" && frame.style === "necklace"
         ? pdPx * 1.35
         : pdPx * 0.02;
   ctx.translate(midX + xOffset, midY + yOff);
   ctx.rotate(angle);
   if (frame.style === "earring") {
-    ctx.translate(-pdPx * 1.15, pdPx * 0.5);
-    paintFrameShape(ctx, frame, overlayW * 0.35, overlayH * 1.2);
+    // Left earring
+    ctx.save();
+    ctx.translate(-pdPx * 1.2, pdPx * 0.55);
+    paintFrameShape(ctx, frame, overlayW * 0.28, overlayH * 0.9);
+    ctx.restore();
+    // Right earring
+    ctx.save();
+    ctx.translate(pdPx * 1.2, pdPx * 0.55);
+    ctx.scale(-1, 1); // mirror for right side
+    paintFrameShape(ctx, frame, overlayW * 0.28, overlayH * 0.9);
+    ctx.restore();
   } else if (frame.style === "hat") {
-    paintFrameShape(ctx, frame, overlayW * 1.35, overlayH * 0.9);
+    paintFrameShape(ctx, frame, overlayW * 1.5, overlayH * 0.85);
   } else if (frame.style === "necklace") {
     paintFrameShape(ctx, frame, overlayW * 0.5, overlayH * 1.4);
   } else {
@@ -429,9 +464,6 @@ function drawGlassesOverlay(ctx, face, selectedA, selectedB, compareMode, pdMm) 
   var api = {
     VERSION: "0.4.0",
     DEFAULT_PD_MM: DEFAULT_PD_MM,
-    REFERENCE_CARD_WIDTH_MM: REFERENCE_CARD_WIDTH_MM,
-    calibrateFromReference: calibrateFromReference,
-    estimatePd: estimatePd,
     estimateFit: estimateFit,
     overlaySize: overlaySize,
     landmarkBox: landmarkBox,

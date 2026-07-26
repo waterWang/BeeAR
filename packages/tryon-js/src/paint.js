@@ -1,5 +1,22 @@
 /** Canvas frame shape painters — shared by web + WebView. */
 
+/**
+ * Lighten a hex color by a factor (0-1).
+ * @param {string} hex - hex color string like "#111" or "#111111"
+ * @param {number} factor - 0 = same, 1 = white
+ * @returns {string} lightened hex color
+ */
+function lightenColor(hex, factor) {
+  const c = hex.replace("#", "");
+  const r = parseInt(c.length === 3 ? c[0] + c[0] : c.substring(0, 2), 16);
+  const g = parseInt(c.length === 3 ? c[1] + c[1] : c.substring(2, 4), 16);
+  const b = parseInt(c.length === 3 ? c[2] + c[2] : c.substring(4, 6), 16);
+  const lr = Math.min(255, Math.round(r + (255 - r) * factor));
+  const lg = Math.min(255, Math.round(g + (255 - g) * factor));
+  const lb = Math.min(255, Math.round(b + (255 - b) * factor));
+  return `#${lr.toString(16).padStart(2, "0")}${lg.toString(16).padStart(2, "0")}${lb.toString(16).padStart(2, "0")}`;
+}
+
 export function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
   ctx.moveTo(x + r, y);
@@ -119,22 +136,44 @@ export function paintFrameShape(ctx, frame, ow, oh) {
     ctx.lineTo(gap / 2, 0);
     ctx.stroke();
   } else if (style === "earring") {
+    // Hoop earring with stud
     ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(0, oh * 0.25, oh * 0.35, 0, Math.PI * 2);
+    ctx.arc(0, oh * 0.1, oh * 0.35, 0, Math.PI * 2);
     ctx.stroke();
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.arc(0, -oh * 0.2, 4, 0, Math.PI * 2);
+    ctx.arc(0, -oh * 0.25, 3, 0, Math.PI * 2);
     ctx.fill();
-  } else if (style === "hat") {
+    // Drop charm
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, oh * 0.1);
+    ctx.lineTo(0, oh * 0.5);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, oh * 0.55, oh * 0.15, 0, Math.PI * 2);
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.ellipse(0, oh * 0.15, ow / 2, oh * 0.2, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  } else if (style === "hat") {
+    // Baseball cap / beanie
+    ctx.fillStyle = color;
+    // Brim (ellipse at bottom)
     ctx.beginPath();
-    ctx.ellipse(0, -oh * 0.05, ow * 0.35, oh * 0.35, 0, Math.PI, 0);
+    ctx.ellipse(0, oh * 0.2, ow * 0.55, oh * 0.12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Dome (crown of the hat)
+    ctx.beginPath();
+    ctx.ellipse(0, -oh * 0.15, ow * 0.4, oh * 0.45, 0, Math.PI, 0);
+    ctx.fill();
+    // Top button
+    ctx.fillStyle = lightenColor(color, 0.3);
+    ctx.beginPath();
+    ctx.arc(0, -oh * 0.55, 3, 0, Math.PI * 2);
     ctx.fill();
   } else if (style === "necklace") {
     ctx.strokeStyle = color;

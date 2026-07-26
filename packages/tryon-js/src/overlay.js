@@ -19,17 +19,26 @@ export function drawFrameAt(ctx, frame, midX, midY, angle, pdPx, pdMm, xOffset =
   ctx.save();
   const yOff =
     cat === "accessory" && frame.style === "hat"
-      ? -pdPx * 0.9
+      ? -pdPx * 1.05
       : cat === "accessory" && frame.style === "necklace"
         ? pdPx * 1.35
         : pdPx * 0.02;
   ctx.translate(midX + xOffset, midY + yOff);
   ctx.rotate(angle);
   if (frame.style === "earring") {
-    ctx.translate(-pdPx * 1.15, pdPx * 0.5);
-    paintFrameShape(ctx, frame, overlayW * 0.35, overlayH * 1.2);
+    // Left earring
+    ctx.save();
+    ctx.translate(-pdPx * 1.2, pdPx * 0.55);
+    paintFrameShape(ctx, frame, overlayW * 0.28, overlayH * 0.9);
+    ctx.restore();
+    // Right earring
+    ctx.save();
+    ctx.translate(pdPx * 1.2, pdPx * 0.55);
+    ctx.scale(-1, 1); // mirror for right side
+    paintFrameShape(ctx, frame, overlayW * 0.28, overlayH * 0.9);
+    ctx.restore();
   } else if (frame.style === "hat") {
-    paintFrameShape(ctx, frame, overlayW * 1.35, overlayH * 0.9);
+    paintFrameShape(ctx, frame, overlayW * 1.5, overlayH * 0.85);
   } else if (frame.style === "necklace") {
     paintFrameShape(ctx, frame, overlayW * 0.5, overlayH * 1.4);
   } else {
